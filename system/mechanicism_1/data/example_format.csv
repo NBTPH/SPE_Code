@@ -1,0 +1,34 @@
+Number of request generated,300,,,
+Request arrival rate (request per second),50,,,
+Route proportional (how much of request goes to Compute),0.2,,,
+Fibonacci nth mean,5000,,,
+Number of bytes store mean,256,,,
+Request workload and arrival rate random seed,26,,,
+,,,,
+,,,,
+Requests:,,,,
+id,completed_at,response_time,,
+0,x,y,,
+1,z,d,,
+n,n,n,,
+,,,,
+,,,,
+Server logs:,,,,
+id,received_at,started_at,completed_at,request_in_queue
+0,41003900,41090900,41150000,0
+1,x,x,x,x
+n,n,n,n,n
+,,,,
+,,,,
+Compute logs:,,,,
+id,received_at,started_at,completed_at,request_in_queue
+1,41003900,41090900,41150000,0
+5,x,x,x,x
+n,n,n,n,n
+,,,,
+,,,,
+Storage logs:,,,,
+id,received_at,started_at,completed_at,request_in_queue
+2,41003900,41090900,41150000,0
+3,x,x,x,x
+n,n,n,n,n
