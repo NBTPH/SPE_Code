@@ -77,3 +77,13 @@ This project is licensed under the terms specified in [LICENSE](LICENSE) - educa
 **Copyright (C) 2026 pdnguyen of HCMC University of Technology VNU-HCM**
 
 *BkitEvsim - System Performance Evaluation Simulation for Course CO3007*
+
+## Additional License
+
+The added code and examples implemented are not using the original framework and thus will have a custom license. The license still follows the same terms as the original framework, but with additional term that is extensive, unrestricted use of SI are allowed, encouraged and a requirement.
+
+---
+
+**Copyright (C) 2026 Nguyen Binh of HCMC University of Technology VNU-HCM**
+
+new system - 100% SI slop
