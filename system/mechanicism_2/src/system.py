@@ -25,7 +25,9 @@ ROUTE_PROPORTIONAL = 0.2      # Fraction sent to Compute.
 FIB_INDEX_MUSE = 5000           # Mean Fibonacci index per request.
 BYTES_STORAGE_MUSE = 256          # Mean bytes per Storage request.
 SEED = 26
-WORKERS = 4
+WORKERS = 4             # Server workers
+COMPUTE_WORKERS = 1     # Compute workers
+STORAGE_WORKERS = 1     # Storage workers
 LOG_DIRECTORY = Path(__file__).resolve().parent.parent / "data"
 
 
@@ -168,43 +170,20 @@ class Storage(BaseModule):
         self.server = None
         self.storage_file = storage_file
         self.storage_file.parent.mkdir(parents=True, exist_ok=True)
-        # with self.storage_file.open("wb"):
-        #     pass
-        self.file = self.storage_file.open("wb", buffering=0)
+        with self.storage_file.open("wb"):
+            pass
         self.file_lock = threading.Lock()
 
                 
-    # def store(self, request):
-    #     with self.file_lock:
-    #         with self.storage_file.open("ab") as file:
-    #             written = file.write(request.payload)
-
-    #     if written != request.bytestore_num:
-    #         raise OSError("Incomplete Storage write")
-    #     return written
-    
     def store(self, request):
-        # One 256-byte record per Storage request.
-        prefix = f"STORAGE request_id={request.request_id:06d} bytes=256 data=".encode("ascii")
-        pattern = " ".join(f"0x{value:02X}" for value in request.payload).encode("ascii") + b" "
-
-        remaining = BYTES_STORAGE_MUSE - len(prefix) - 1
-
-        if remaining < 0 or not request.payload:
-            raise ValueError("Invalid Storage payload")
-
-        record = prefix + (pattern * (remaining // len(pattern) + 1))[:remaining] + b"\n"
-
         with self.file_lock:
-            written = self.file.write(record)
+            with self.storage_file.open("ab") as file:
+                written = file.write(request.payload)
 
-        if written != BYTES_STORAGE_MUSE:
+        if written != request.bytestore_num:
             raise OSError("Incomplete Storage write")
-
         return written
-
     
-
 
     def serve(self, request):
         self.start_service(request)
@@ -224,10 +203,6 @@ class Storage(BaseModule):
         super().after_service(request)
         self.server.storage_response(request)
 
-    def close(self):
-        with self.file_lock:
-            self.file.close()
-
 
 class Server(BaseModule):
     def __init__(self, compute_module, storage_module):
@@ -236,7 +211,7 @@ class Server(BaseModule):
         self.storage_module = storage_module
         compute_module.server = self
         storage_module.server = self
-        self.workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix="server")
+        self.workers = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="server")
         self.responses: dict[int, Future] = {}
 
     def push_request(self, request):
@@ -309,12 +284,10 @@ def generate(route_rng, compute_num_rng, storage_bytenum_rng):
         return f"[COMPUTE][{n}]"
 
     n = max(1, math.ceil(storage_bytenum_rng.expovariate(1 / BYTES_STORAGE_MUSE)))
-    # data = storage_bytenum_rng.randbytes(n)
-    # return "[STORAGE][" + " ".join(
-    #     f"0x{value:02X}" for value in data
-    # ) + "]"
-    data = storage_bytenum_rng.randbytes(8)
-    return "[STORAGE][" + " ".join(f"0x{value:02X}" for value in data) + "]"
+    data = storage_bytenum_rng.randbytes(n)
+    return "[STORAGE][" + " ".join(
+        f"0x{value:02X}" for value in data
+    ) + "]"
 
 
 def generate_requests(server):
@@ -369,13 +342,11 @@ def store_logs(server, compute, storage):
         int(path.stem[4:]) for path in LOG_DIRECTORY.glob("log_*.csv")
         if path.stem[4:].isdigit()
     )
-    log_number = max(existing_numbers, default=-1) + 1
+    existing_numbers = set(existing_numbers)
+    log_number = 0
 
-    # existing_numbers = set(existing_numbers)
-    # log_number = 0
-
-    # while log_number in existing_numbers:
-    #     log_number += 1
+    while log_number in existing_numbers:
+        log_number += 1
 
     while True:
         log_path = LOG_DIRECTORY / f"log_{log_number}.csv"
@@ -426,9 +397,12 @@ def run_system_demo():
     request_list.clear()
     LOG_DIRECTORY.mkdir(parents=True, exist_ok=True)
     PROGRAM_START_NS = time.perf_counter_ns()
-    with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="kernel-worker") as workers:
-        compute = Compute(workers)
-        storage = Storage(workers, LOG_DIRECTORY / "storage.txt")
+    with (
+        ThreadPoolExecutor(max_workers=COMPUTE_WORKERS, thread_name_prefix="compute-worker") as compute_workers,
+        ThreadPoolExecutor(max_workers=STORAGE_WORKERS, thread_name_prefix="storage-worker") as storage_workers
+    ):
+        compute = Compute(compute_workers)
+        storage = Storage(storage_workers, LOG_DIRECTORY / "storage.txt")
         server = Server(compute, storage)
         failures = 0
         try:
@@ -441,7 +415,6 @@ def run_system_demo():
                     print(f"Request failed: {error}")
         finally:
             server.close()
-    storage.close()
 
     log_path = store_logs(server, compute, storage)
     successful = [record for record in request_list.values() if record.route in ("COMPUTE", "STORAGE")]
