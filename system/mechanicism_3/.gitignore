@@ -1,0 +1,8 @@
+target/
+data/workload.csv
+data/log_*.csv
+data/log_*_arrivals.png
+data/log_*_timings.png
+data/storage.bin
+__pycache__/
+*.pyc
