@@ -1,2 +1,9 @@
 system/mechanicism_1/src/storage.bin
+
 system/mechanicism_2/data/storage.txt
+
+system/mechanicism_3/target/
+system/mechanicism_3/data/workload.csv
+system/mechanicism_3/data/storage.bin
+system/mechanicism_3/**/__pycache__/
+system/mechanicism_3/**/*.pyc
