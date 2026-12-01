@@ -2,12 +2,13 @@
 
 Non-web Java 21 / Spring Boot queue network using Project Loom. The reference implementation is `system/mechanicism_1/src/system.py` at team commit `2f63b1f`.
 
+The eight production Java files live directly in `src/main`; Maven uses this directory as the source root. Their package remains `edu.hcmut.spe.mechanism3`, and `QueueingSystem` is the application entry point.
+
 ## Prepare the shared workload
 
 The trace generator calls Mechanism 1's `generate()` function directly. It uses the reference RNG streams and prepares every payload and interarrival offset before the Java arrival schedule starts.
 
 ```sh
-python3 -m unittest discover -s tests
 python3 tests/generate_workload.py data/workload.csv
 ```
 
@@ -18,7 +19,7 @@ Current Mechanism 1 settings: 1,000 requests, 100 requests/second, Compute proba
 Run from this directory. Check the logical CPU IDs allowed to the shell, then select four of those IDs for `taskset` (this example uses CPUs 0–3):
 
 ```sh
-./mvnw -B clean verify
+./mvnw -B clean package
 taskset -pc $$
 taskset -c 0-3 java \
   -XX:ActiveProcessorCount=4 \
