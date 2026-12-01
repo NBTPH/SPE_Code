@@ -25,9 +25,7 @@ ROUTE_PROPORTIONAL = 0.2      # Fraction sent to Compute.
 FIB_INDEX_MUSE = 5000           # Mean Fibonacci index per request.
 BYTES_STORAGE_MUSE = 256          # Mean bytes per Storage request.
 SEED = 26
-WORKERS = 4             # Server workers
-COMPUTE_WORKERS = 1     # Compute workers
-STORAGE_WORKERS = 1     # Storage workers
+WORKERS = 4 
 LOG_DIRECTORY = Path(__file__).resolve().parent.parent / "data"
 
 
@@ -364,6 +362,9 @@ def store_logs(server, compute, storage):
         writer.writerow(["Fibonacci nth mean", FIB_INDEX_MUSE, "", "", ""])
         writer.writerow(["Number of bytes store mean", BYTES_STORAGE_MUSE, "", "", ""])
         writer.writerow(["Request workload and arrival rate random seed", SEED, "", "", ""])
+        writer.writerow(["Server workers", WORKERS, "", "", ""])
+        writer.writerow(["Compute workers", WORKERS, "", "", ""])
+        writer.writerow(["Storage workers", WORKERS, "", "", ""])
         writer.writerow(["", "", "", "", ""])
         writer.writerow(["", "", "", "", ""])
         writer.writerow(["Requests:", "", "", "", ""])
@@ -398,8 +399,8 @@ def run_system_demo():
     LOG_DIRECTORY.mkdir(parents=True, exist_ok=True)
     PROGRAM_START_NS = time.perf_counter_ns()
     with (
-        ThreadPoolExecutor(max_workers=COMPUTE_WORKERS, thread_name_prefix="compute-worker") as compute_workers,
-        ThreadPoolExecutor(max_workers=STORAGE_WORKERS, thread_name_prefix="storage-worker") as storage_workers
+        ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="compute-worker") as compute_workers,
+        ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="storage-worker") as storage_workers
     ):
         compute = Compute(compute_workers)
         storage = Storage(storage_workers, LOG_DIRECTORY / "storage.txt")
