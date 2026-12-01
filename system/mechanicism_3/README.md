@@ -44,7 +44,8 @@ Each station records receipt, start, completion and queue length in memory. The 
 
 ## Output
 
-After all requests complete, Mechanism 3 writes one numbered `data/log_N.csv`. Its metadata labels, sections, five-column rows, blank rows, and nanosecond units match Mechanism 1. Times are relative to program startup.
+After all requests complete, Mechanism 3 writes one numbered `data/log_N.csv`. Its section names, five-column rows, blank rows, and nanosecond units match Mechanism 1. Times are relative to program startup.
+The metadata includes the configured Server, Compute, and Storage worker counts, read from each station's active worker array.
 
 ```text
 Requests:,,,,
