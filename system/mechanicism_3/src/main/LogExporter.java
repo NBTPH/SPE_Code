@@ -34,6 +34,9 @@ public final class LogExporter {
         row(writer, "Fibonacci nth mean", settings.fibonacciMean(), "", "", "");
         row(writer, "Number of bytes store mean", settings.storageMean(), "", "", "");
         row(writer, "Request workload and arrival rate random seed", settings.seed(), "", "", "");
+        for (ServiceStation station : stations) {
+            row(writer, station.name() + " workers", Integer.toString(station.workerCount()), "", "", "");
+        }
         blank(writer); blank(writer);
         row(writer, "Requests:", "", "", "", "");
         row(writer, "id", "completed_at", "response_time", "", "");

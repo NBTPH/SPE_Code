@@ -54,6 +54,7 @@ public abstract class ServiceStation {
 
     final Record[] records() { return records; }
     final String name() { return name; }
+    public final int workerCount() { return workers.length; }
 
     protected abstract void serve(Request request) throws Exception;
 
