@@ -61,4 +61,24 @@ Storage logs:,,,,
 id,received_at,started_at,completed_at,request_in_queue
 ```
 
-Output files and the prepared workload are ignored by Git. Mechanism 1's `data/analysis.py` reader accepts the generated CSV schema. The terminal prints only final totals, observed Virtual Thread worker counts, and output paths.
+The prepared workload and Storage binary are ignored by Git. Experimental CSV logs and their analysis PNGs can be committed.
+
+## Analyze performance logs (WSL)
+
+In WSL Ubuntu, install the Python plotting dependencies if needed:
+
+```sh
+sudo apt update
+sudo apt install -y python3-numpy python3-matplotlib python3-scipy
+```
+
+From this directory, analyze one experimental CSV or generate plots for every available `log_*.csv` and `run_*.csv` under `data/`:
+
+```sh
+python3 data/analysis.py data/log_1.csv
+python3 data/analysis.py --all
+```
+
+Each input produces `<csv_stem>_arrivals.png` and `<csv_stem>_timings.png` alongside the CSV. The analysis reuses Mechanism 1's reader and plotting implementation; its end-to-end response plot stays measured because Mechanism 3 has four parallel Server workers.
+
+The terminal prints only final totals, observed Virtual Thread worker counts, and output paths during a benchmark run.
