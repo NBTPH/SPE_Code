@@ -18,11 +18,11 @@ from pathlib import Path
 REQUEST_ARRIVAL_RATE: int = 100 #Request arrival rate per second
 SIMULATION_END_TIME: int = 10_000_000_000 #Time ends in nanoseconds (10 seconds)
 SIMULATION_TIME_STEP: int = 1 #Nanoseconds per virtual tick
-SERVER_MEAN_SERVICE_TIME_NS: int = 44_497 #Mean service time for a request in nanosecond
-COMPUTE_MEAN_SERVICE_TIME_NS: int = 710_599 #Mean service time for a request in nanosecond
-STORAGE_MEAN_SERVICE_TIME_NS: int = 336_793 #Mean service time for a request in nanosecond
+SERVER_MEAN_SERVICE_TIME_NS: int = 54_604 #Mean service time for a request in nanosecond
+COMPUTE_MEAN_SERVICE_TIME_NS: int = 736_822 #Mean service time for a request in nanosecond
+STORAGE_MEAN_SERVICE_TIME_NS: int = 138_356 #Mean service time for a request in nanosecond
 ROUTE_PROPORTIONAL: float = 0.2 #Compute fraction from 0 to 1 (0.2 = 20%)
-SEED: Optional[int] = 42
+SEED: Optional[int] = 26
 LOG_DIRECTORY = Path(__file__).resolve().parent / "data"
 
 @dataclass
@@ -223,7 +223,7 @@ class Simulator:
         self.request_interval_rng = random.Random(SEED)  # Same seed reproduces the arrival-time draws.
         self.module_list = []   # List of modules in the system
 
-        #Coordination bullshit, because keeping track of shared virtual time variable between concurrent tasks creates not accurate time reporting
+        #Coordination stuff, because keeping track of shared virtual time variable between concurrent tasks creates not accurate time reporting
         self.coroutine_tasks = {} #Keeping track of all coroutines (key: value pairs with key being a simple id and value being the task)
         self.schedule = [] #Keeping track of which task to wake up at a certain tick (touple with (timestamp, task id) it suppose to runs and sorted in timestamp)
         self.waiting_tasks = {} #Storing future object for each coroutines so that we can wake up task accordingly
