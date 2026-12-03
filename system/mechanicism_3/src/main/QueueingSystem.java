@@ -1,23 +1,25 @@
 package edu.hcmut.spe.mechanism3;
 
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.SpringBootConfiguration;
-import org.springframework.context.ConfigurableApplicationContext;
-
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.context.ConfigurableApplicationContext;
+
 public final class QueueingSystem {
     @SpringBootConfiguration
     @EnableAutoConfiguration
     static class Application { }
 
-    private static final int SERVER_WORKERS = 4;
+    private static final int SERVER_WORKERS = 1;
+    private static final int COMPUTE_WORKERS = 1;
+    private static final int STORAGE_WORKERS = 1;
 
     private final Path dataDirectory;
     private final Path storageFile;
@@ -41,8 +43,8 @@ public final class QueueingSystem {
     }
 
     public Path run() throws IOException, InterruptedException {
-        compute.start(1);
-        storage.start(1);
+        compute.start(COMPUTE_WORKERS);
+        storage.start(STORAGE_WORKERS);
         server.start(SERVER_WORKERS);
         RuntimeException workloadFailure = null;
         boolean interrupted = false;

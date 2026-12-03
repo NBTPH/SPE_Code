@@ -25,7 +25,9 @@ ROUTE_PROPORTIONAL = 0.2      # Fraction sent to Compute.
 FIB_INDEX_MUSE = 5000           # Mean Fibonacci index per request.
 BYTES_STORAGE_MUSE = 256          # Mean bytes per Storage request.
 SEED = 26
-WORKERS = 4 
+SERVER_WORKERS = 1             # Server workers
+COMPUTE_WORKERS = 1     # Compute workers
+STORAGE_WORKERS = 1     # Storage workers
 LOG_DIRECTORY = Path(__file__).resolve().parent.parent / "data"
 
 
@@ -209,7 +211,7 @@ class Server(BaseModule):
         self.storage_module = storage_module
         compute_module.server = self
         storage_module.server = self
-        self.workers = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="server")
+        self.workers = ThreadPoolExecutor(max_workers=SERVER_WORKERS, thread_name_prefix="server")
         self.responses: dict[int, Future] = {}
 
     def push_request(self, request):
@@ -362,9 +364,9 @@ def store_logs(server, compute, storage):
         writer.writerow(["Fibonacci nth mean", FIB_INDEX_MUSE, "", "", ""])
         writer.writerow(["Number of bytes store mean", BYTES_STORAGE_MUSE, "", "", ""])
         writer.writerow(["Request workload and arrival rate random seed", SEED, "", "", ""])
-        writer.writerow(["Server workers", WORKERS, "", "", ""])
-        writer.writerow(["Compute workers", WORKERS, "", "", ""])
-        writer.writerow(["Storage workers", WORKERS, "", "", ""])
+        writer.writerow(["Server workers", SERVER_WORKERS, "", "", ""])
+        writer.writerow(["Compute workers", COMPUTE_WORKERS, "", "", ""])
+        writer.writerow(["Storage workers", STORAGE_WORKERS, "", "", ""])
         writer.writerow(["", "", "", "", ""])
         writer.writerow(["", "", "", "", ""])
         writer.writerow(["Requests:", "", "", "", ""])
@@ -399,8 +401,8 @@ def run_system_demo():
     LOG_DIRECTORY.mkdir(parents=True, exist_ok=True)
     PROGRAM_START_NS = time.perf_counter_ns()
     with (
-        ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="compute-worker") as compute_workers,
-        ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="storage-worker") as storage_workers
+        ThreadPoolExecutor(max_workers=COMPUTE_WORKERS, thread_name_prefix="compute-worker") as compute_workers,
+        ThreadPoolExecutor(max_workers=STORAGE_WORKERS, thread_name_prefix="storage-worker") as storage_workers
     ):
         compute = Compute(compute_workers)
         storage = Storage(storage_workers, LOG_DIRECTORY / "storage.txt")
@@ -440,28 +442,7 @@ def run_system_demo():
 
 
 def main():
-    global NUM_REQUEST_GEN, REQUEST_ARRIVAL_RATE, ROUTE_PROPORTIONAL, FIB_INDEX_MUSE, SEED, WORKERS, LOG_DIRECTORY
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--count", type=int, default=NUM_REQUEST_GEN)
-    parser.add_argument("--rate", type=float, default=REQUEST_ARRIVAL_RATE)
-    parser.add_argument("--compute-ratio", type=float, default=ROUTE_PROPORTIONAL)
-    parser.add_argument("--mean-iterations", type=float, default=FIB_INDEX_MUSE)
-    parser.add_argument("--seed", type=int, default=SEED)
-    parser.add_argument("--workers", type=int, default=WORKERS)
-    parser.add_argument("--out-dir", default="")
-    args = parser.parse_args()
-    if args.count < 1 or args.rate <= 0 or args.workers < 1 or not 0 <= args.compute_ratio <= 1 or args.mean_iterations <= 0:
-        parser.error("Invalid experiment settings")
-    NUM_REQUEST_GEN = args.count
-    REQUEST_ARRIVAL_RATE = args.rate
-    ROUTE_PROPORTIONAL = args.compute_ratio
-    FIB_INDEX_MUSE = args.mean_iterations
-    SEED = args.seed
-    WORKERS = args.workers
-    if args.out_dir:
-        LOG_DIRECTORY = Path(args.out_dir)
     run_system_demo()
-
 
 if __name__ == "__main__":
     main()

@@ -1,7 +1,6 @@
 """Compare a saved backend run with a steady-state M/M/1 network."""
 
 import csv
-import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -9,11 +8,10 @@ import numpy as np
 from matplotlib.ticker import MaxNLocator
 from scipy.stats import binom, poisson
 
-
 LOG_FILENAME = "log_0.csv"  # Change this to analyze a different run.
-COUNT_WINDOW_MS = 10
+COUNT_WINDOW_MS = 100
+BINS_PER_TICK = 10  # Histogram columns between adjacent time-axis tick marks.
 MODULES = ("Server", "Compute", "Storage")
-
 
 def read_log(path):
     settings = {}
@@ -97,16 +95,22 @@ def response_reference(arrival_rates, service_means, compute_fraction):
 def plot_timing(ax, title, values, reference, note=None):
     ax.set(title=title, xlabel="Time (ms)", ylabel="Density (1/ms)")
     observed_max = float(values.max()) if values.size else 0
+    upper = max(observed_max, 4 * reference[1] if reference else 0, 1 / 1_000_000)
+    locator = MaxNLocator(nbins=6)
+    ax.xaxis.set_major_locator(locator)
+    ax.set_xlim(0, upper)
     if values.size:
-        bins = min(40, max(5, int(np.ceil(np.sqrt(values.size)))))
-        ax.hist(values, bins=bins, range=(0, max(observed_max, 1 / 1_000_000)),
-                density=True, color="steelblue", alpha=0.7, label="Measured")
+        ticks = locator.tick_values(0, upper)
+        bin_width_ms = (ticks[1] - ticks[0]) / BINS_PER_TICK
+        bin_count = max(1, int(np.ceil(observed_max / bin_width_ms)))
+        bins = np.arange(bin_count + 1) * bin_width_ms
+        ax.hist(values, bins=bins, density=True,
+                color="steelblue", alpha=0.7, label="Measured")
     else:
         ax.text(0.97, 0.68, "No measured samples", transform=ax.transAxes, ha="right")
 
     if reference:
         label, reference_mean, density = reference
-        upper = max(observed_max, 4 * reference_mean)
         t = np.linspace(0, upper, 600)
         ax.plot(t, density(t), color="darkorange", linewidth=2, label=label)
     if note:
@@ -178,16 +182,17 @@ def analyze(log_path):
 
     completed, response = records["Requests"].T
     arrivals = {"Requests": np.sort(completed - response)}
+    waits = {}
     service = {}
     for module in MODULES:
         received, started, finished = records[module].T
         arrivals[module] = np.sort(received)
+        waits[module] = (started - received) / 1_000_000
         service[module] = (finished - started) / 1_000_000
 
     service_means = {module: mean(values) for module, values in service.items()}
-    # The kernel workers share a thread pool, so the M/M/1 response formula does not apply.
-    response_model, response_note = None, "Measured response (kernel threads)"
-    timings, timing_axes = plt.subplots(4, 2, figsize=(11, 12), layout="constrained")
+    response_model, response_note = response_reference(arrival_rates, service_means, compute_fraction)
+    timings, timing_axes = plt.subplots(4, 3, figsize=(16, 12), layout="constrained")
     timings.suptitle(f"Timing distributions for {log_path.name}")
 
     print(f"{log_path.name} | configured arrival rate = {arrival_rate:g} requests/s"
@@ -195,16 +200,18 @@ def analyze(log_path):
     print()
     print(f"{'Metric':<29} {'Samples':>7} {'Measured mean (ms)':>19} {'Ideal mean (ms)':>17}")
     print()
-    for (name, timestamps), (arrival_ax, duration_ax) in zip(arrivals.items(), timing_axes):
+    for (name, timestamps), (arrival_ax, wait_ax, duration_ax) in zip(arrivals.items(), timing_axes):
         gaps = np.diff(timestamps) / 1_000_000
         arrival_model = exponential_reference(arrival_rates[name] / 1000, "Ideal exponential")
         plot_timing(arrival_ax, f"{name} interarrival time", gaps, arrival_model)
 
         if name == "Requests":
+            wait_ax.set_axis_off()
             duration_title = "End-to-end response time"
             durations = response / 1_000_000
             duration_model = response_model
         else:
+            plot_timing(wait_ax, f"{name} wait time", waits[name], None)
             duration_title = f"{name} service time"
             durations = service[name]
             service_mean = service_means[name]
@@ -229,7 +236,6 @@ def analyze(log_path):
         print(f"Service ratio Compute/Storage = {service_means['Compute'] / service_means['Storage']:.3f}")
         print(f"Total service work: Compute = {service['Compute'].sum():.3f} ms, "
               f"Storage = {service['Storage'].sum():.3f} ms")
-    print()
 
     requests = arrivals["Requests"]
     window_ns = COUNT_WINDOW_MS * 1_000_000
@@ -268,5 +274,4 @@ def analyze(log_path):
 
 if __name__ == "__main__":
     plt.switch_backend("Agg")
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().with_name(LOG_FILENAME)
-    analyze(path)
+    analyze(Path(__file__).resolve().with_name(LOG_FILENAME))

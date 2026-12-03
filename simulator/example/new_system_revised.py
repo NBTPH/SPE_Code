@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import logging
 import math
 import random
@@ -12,12 +13,40 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from enum import Enum
+from pathlib import Path
+
+REQUEST_ARRIVAL_RATE: int = 100 #Request arrival rate per second
+SIMULATION_END_TIME: int = 10_000_000_000 #Time ends in nanoseconds (10 seconds)
+SIMULATION_TIME_STEP: int = 1 #Nanoseconds per virtual tick
+SERVER_MEAN_SERVICE_TIME_NS: int = 44_497 #Mean service time for a request in nanosecond
+COMPUTE_MEAN_SERVICE_TIME_NS: int = 710_599 #Mean service time for a request in nanosecond
+STORAGE_MEAN_SERVICE_TIME_NS: int = 336_793 #Mean service time for a request in nanosecond
+ROUTE_PROPORTIONAL: float = 0.2 #Compute fraction from 0 to 1 (0.2 = 20%)
+SEED: Optional[int] = 42
+LOG_DIRECTORY = Path(__file__).resolve().parent / "data"
 
 @dataclass
 class Request:
     request_id: int = 0
     timestamp: int = 0  # Arrival tick, filled in when send_event submits the request.
     payload: Any = field(default=None, compare=False)
+
+
+@dataclass
+class RequestLog:
+    request_id: int
+    send_timestamp: int
+    response_timestamp: Optional[int] = None
+    route: str = ""
+
+
+@dataclass
+class ModuleRequestLog:
+    request_id: int
+    receive_timestamp: int
+    start_timestamp: Optional[int] = None
+    complete_timestamp: Optional[int] = None
+    current_queue: int = 0
 
 
 class ModuleState(Enum):
@@ -29,13 +58,14 @@ class BaseModule:
     """Shared FIFO and single-worker service for all three M/M/1 modules."""
 
     
-    def __init__(self, simulator: Simulator, muse: int, seed: Optional[int] = None):
-        if type(muse) is not int or muse <= 0:
-            raise ValueError("muse must be a positive integer service rate")
+    def __init__(self, simulator: Simulator, mean_service_time_ns: int, seed: Optional[int] = None):
+        if type(mean_service_time_ns) is not int or mean_service_time_ns <= 0:
+            raise ValueError("mean_service_time_ns must be a positive integer")
         self.simulator = simulator
         self.queue = deque()  # Jobs waiting for services
+        self.module_logs = {}  # request_id -> timestamps in virtual nanoseconds
         self.state = ModuleState.IDLE
-        self.mean_service_interval = simulator.mean_interval_ticks(muse)
+        self.mean_service_ticks = mean_service_time_ns / simulator.time_step
         self.rng = random.Random(seed)  # Same seed reproduces the service-time draws.
         self.module_id = None #Can be acted as task id because each module only has one worker, will be assinged when run_async called
         # Module state
@@ -43,6 +73,9 @@ class BaseModule:
         self.request_computed = 0
 
     def enqueue(self, event: Request):
+        self.module_logs[event.request_id] = ModuleRequestLog(
+            event.request_id, self.simulator.virtual_time * self.simulator.time_step
+        )
         #Append request to the queue
         self.queue.append(event)
         self.request_received += 1
@@ -67,8 +100,10 @@ class BaseModule:
             # If there are, serve them
             event = self.queue.popleft() #pop the front
             self.state = ModuleState.BUSY   #change module's state
+            record = self.module_logs[event.request_id]
+            record.start_timestamp = self.simulator.virtual_time * self.simulator.time_step
             # Exponential float in [0, infinity); lambd is the rate, or 1 / mean.
-            service_time = self.rng.expovariate(lambd=1 / self.mean_service_interval)
+            service_time = self.rng.expovariate(lambd=1 / self.mean_service_ticks)
             service_ticks = math.ceil(service_time)  # Round up to whole ticks.
             next_complete_timestamp = self.simulator.virtual_time + service_ticks
 
@@ -80,12 +115,17 @@ class BaseModule:
                 break  # Leave this request unfinished at the simulation horizon.
 
             #Update state
+            record.complete_timestamp = self.simulator.virtual_time * self.simulator.time_step
+            record.current_queue = len(self.queue)
             self.request_computed += 1 # Increment number of request has processed
             self.state = ModuleState.IDLE # Change back the state to IDLE
             self.after_service(event)    # Call the custom function and pass in the request that has been process
 
     def after_service(self, event: Request):
         """Custom overload function, route a processed request for server or forward a completed module's reply."""
+
+    def get_module_logs(self):
+        return self.module_logs
 
     def get_statistics(self):
         return {
@@ -97,8 +137,8 @@ class BaseModule:
 
 
 class Storage(BaseModule):
-    def __init__(self, simulator: Simulator, muse: int, seed: Optional[int] = None):
-        super().__init__(simulator, muse, seed)
+    def __init__(self, simulator: Simulator, mean_service_time_ns: int, seed: Optional[int] = None):
+        super().__init__(simulator, mean_service_time_ns, seed)
 
     def process_request(self, event: Request):
         #When receives a request, push into internal queue
@@ -110,8 +150,8 @@ class Storage(BaseModule):
 
 
 class Compute(BaseModule):
-    def __init__(self, simulator: Simulator, muse: int, seed: Optional[int] = None):
-        super().__init__(simulator, muse, seed)
+    def __init__(self, simulator: Simulator, mean_service_time_ns: int, seed: Optional[int] = None):
+        super().__init__(simulator, mean_service_time_ns, seed)
 
     def process_request(self, event: Request):
         #When receives a request, push into internal queue
@@ -124,16 +164,15 @@ class Compute(BaseModule):
 
 class Server(BaseModule):
     def __init__(
-        self, simulator: Simulator, muse: int,
+        self, simulator: Simulator, mean_service_time_ns: int,
         request_proportional: float, seed: Optional[int] = None,
     ):
-        super().__init__(simulator, muse, seed)
+        super().__init__(simulator, mean_service_time_ns, seed)
         if not math.isfinite(request_proportional) or not 0 <= request_proportional <= 1:
             raise ValueError("request_proportional must be between 0 and 1")
         # Fraction sent to Compute (0.2 = 20%); the rest goes to Storage.
         self.request_proportional = request_proportional
-        # Integer seed from 0 through 2**64 - 1, inclusive at both ends.
-        routing_seed = self.rng.randint(0, 2**64 - 1)
+        routing_seed = None if SEED is None else SEED + 1 #Keep consistency with real system implementation
         self.routing_rng = random.Random(routing_seed)  # Separate routing draws from service times.
         self.completed_requests = {}  # request_id -> virtual response tick
         self.total_response_time = 0  # Accumulated response duration, in ticks.
@@ -168,26 +207,20 @@ class Server(BaseModule):
 
 
 class Simulator:
-    """Integer config: end_time and time_step in microseconds, rates per second."""
+    """Integer times in nanoseconds, mean service durations, and arrivals per second."""
 
     def __init__(
         self, 
-        arrival_rate: int = 100, #Request arrival rate
-        end_time: int = 10000000, #Time ends in microseconds
-        time_step: int = 1, 
-        server_muse: int = 125, #Service rate per second
-        compute_muse: int = 32, #Service rate per second
-        storage_muse: int = 100, #Service rate per second
-        request_proportional: float = 0.2, #Compute fraction from 0 to 1 (0.2 = 20%)
-        seed: Optional[int] = 42,
     ):
 
         self.virtual_time = 0
-        self.time_step = time_step  # Integer microseconds per virtual tick, virtual time will be incremented by this step
+        self.time_step = SIMULATION_TIME_STEP  # Integer nanoseconds per virtual tick
         self.end_time = None  # Time the simulation will end, will be set to integer ticks after configuration checks pass.
-        self.arrival_rate = arrival_rate  # Zero disables automatic arrivals.
+        self.arrival_rate = REQUEST_ARRIVAL_RATE  # Zero disables automatic arrivals.
+        self.seed = SEED
         self.request_processing = {}  # List of requests that's still in the system waiting to be responded
-        self.rng = random.Random(seed)  # Same seed reproduces the arrival-time draws.
+        self.request_logs = {}  # request_id -> send/response timestamps in virtual nanoseconds
+        self.request_interval_rng = random.Random(SEED)  # Same seed reproduces the arrival-time draws.
         self.module_list = []   # List of modules in the system
 
         #Coordination bullshit, because keeping track of shared virtual time variable between concurrent tasks creates not accurate time reporting
@@ -196,36 +229,36 @@ class Simulator:
         self.waiting_tasks = {} #Storing future object for each coroutines so that we can wake up task accordingly
         
         # The end time must be a whole number of virtual ticks.
-        if time_step <= 0 or end_time < 0 or arrival_rate < 0:
+        if self.time_step <= 0 or SIMULATION_END_TIME < 0 or self.arrival_rate < 0:
             return None
-        end_ticks, remainder = divmod(end_time, time_step) # Check if timestep increment to end time
+        end_ticks, remainder = divmod(SIMULATION_END_TIME, self.time_step) # Check if timestep increment to end time
         if remainder:
             return None
-        # Rates are per second; mean intervals may be fractional ticks.
+        # Arrival rate is per second; mean intervals may be fractional ticks.
         try:
-            self.mean_arrival_ticks = self.mean_interval_ticks(arrival_rate) if arrival_rate else 0
+            self.mean_arrival_ticks = self.mean_interval_ticks(self.arrival_rate) if self.arrival_rate else 0
             if self.mean_arrival_ticks is None:
                 return None
-            for rate in (server_muse, compute_muse, storage_muse):
-                if self.mean_interval_ticks(rate) is None:
+            for duration in (SERVER_MEAN_SERVICE_TIME_NS, COMPUTE_MEAN_SERVICE_TIME_NS, STORAGE_MEAN_SERVICE_TIME_NS):
+                if type(duration) is not int or duration <= 0:
                     return None
-            if not math.isfinite(request_proportional) or not 0 <= request_proportional <= 1:
+            if not math.isfinite(ROUTE_PROPORTIONAL) or not 0 <= ROUTE_PROPORTIONAL <= 1:
                 return None
         except (ValueError, TypeError, ZeroDivisionError, OverflowError):
             return None
         self.end_time = end_ticks
 
         # Declare all module settings here and pass them into each constructor.
-        module_seeds = random.Random(seed)
+        module_seeds = random.Random(SEED)
         # Each integer seed is from 0 through 2**64 - 1, inclusive at both ends.
         server_seed = module_seeds.randint(0, 2**64 - 1)
         compute_seed = module_seeds.randint(0, 2**64 - 1)
         storage_seed = module_seeds.randint(0, 2**64 - 1)
         #Create 3 processing modules and pass in the parameters
         self.module_list = [
-            Server(self, server_muse, request_proportional, server_seed),
-            Compute(self, compute_muse, compute_seed),
-            Storage(self, storage_muse, storage_seed),
+            Server(self, SERVER_MEAN_SERVICE_TIME_NS, ROUTE_PROPORTIONAL, server_seed),
+            Compute(self, COMPUTE_MEAN_SERVICE_TIME_NS, compute_seed),
+            Storage(self, STORAGE_MEAN_SERVICE_TIME_NS, storage_seed),
         ]  # 0: Server, 1: Compute, 2: Storage
 
     async def wait(self, task_id, wait_until=None):
@@ -272,7 +305,7 @@ class Simulator:
         
         if type(rate) is not int or rate <= 0:
             return None
-        return 1000000 / (rate * self.time_step)
+        return 1_000_000_000 / (rate * self.time_step)
 
     def send_event(self, event: Request):
         """Register a request and immediately put it in the Server's FIFO."""
@@ -283,6 +316,9 @@ class Simulator:
         
         #Record timestamp for this event, put into processing queue waiting for reponse and push into server
         event.timestamp = self.virtual_time
+        self.request_logs[event.request_id] = RequestLog(
+            event.request_id, self.virtual_time * self.time_step
+        )
         self.request_processing[event.request_id] = event
         server.process_request(event)
 
@@ -302,8 +338,11 @@ class Simulator:
         server = self.module_list[0]
         server.completed_requests[event.request_id] = completed_tick
         server.total_response_time += response_ticks
+        record = self.request_logs[event.request_id]
+        record.response_timestamp = completed_tick * self.time_step
+        record.route = module_name
         logging.getLogger(__name__).info(
-            "tick=%d (%d us): request %d completed via %s; response time=%d ticks",
+            "tick=%d (%d ns): request %d completed via %s; response time=%d ticks",
             completed_tick, completed_tick * self.time_step, event.request_id,
             module_name, response_ticks,
         )
@@ -315,7 +354,7 @@ class Simulator:
         request_id = 0
         while self.virtual_time <= self.end_time:
             # Exponential float in [0, infinity); mean is the arrival interval in ticks.
-            arrival_interval = self.rng.expovariate(lambd=1 / self.mean_arrival_ticks)
+            arrival_interval = self.request_interval_rng.expovariate(lambd=1 / self.mean_arrival_ticks)
             interval = math.ceil(arrival_interval)  # Round up to whole ticks.
             next_arrival = self.virtual_time + interval #Calculate timestamp when next arrival is pushed in
             if next_arrival > self.end_time:
@@ -417,7 +456,72 @@ class Simulator:
             self.waiting_tasks.clear()
             self.schedule.clear()
 
+        self.store_logs()
         return self.get_statistics()
+
+    def store_logs(self):
+        """Export completed timing records in Mechanism 1's five-column CSV format."""
+        LOG_DIRECTORY.mkdir(parents=True, exist_ok=True)
+        existing_numbers = (
+            int(path.stem[4:]) for path in LOG_DIRECTORY.glob("log_*.csv")
+            if path.stem[4:].isdigit()
+        )
+        log_number = max(existing_numbers, default=-1) + 1
+        while True:
+            log_path = LOG_DIRECTORY / f"log_{log_number}.csv"
+            try:
+                log_file = log_path.open("x", newline="", encoding="utf-8")
+                break
+            except FileExistsError:
+                log_number += 1
+
+        server, compute, storage = self.module_list
+        settings = [
+            ("Number of request generated", len(self.request_logs)),
+            ("Request arrival rate (request per second)", self.arrival_rate),
+            ("Route proportional (how much of request goes to Compute)", server.request_proportional),
+            # The simulator samples service times directly, so these workload fields are empty.
+            ("Fibonacci nth mean", ""),
+            ("Number of bytes store mean", ""),
+            ("Request workload and arrival rate random seed", self.seed),
+            ("Server mean service time (ns)", SERVER_MEAN_SERVICE_TIME_NS),
+            ("Compute mean service time (ns)", COMPUTE_MEAN_SERVICE_TIME_NS),
+            ("Storage mean service time (ns)", STORAGE_MEAN_SERVICE_TIME_NS),
+            ("Simulation end time (ns)", self.end_time * self.time_step),
+            ("Simulation time step (ns)", self.time_step),
+            ("Requests unfinished at simulation end", len(self.request_processing)),
+        ]
+        with log_file:
+            writer = csv.writer(log_file)
+            for name, value in settings:
+                writer.writerow([name, value, "", "", ""])
+            writer.writerow(["", "", "", "", ""])
+            writer.writerow(["", "", "", "", ""])
+            writer.writerow(["Requests:", "", "", "", ""])
+            writer.writerow(["id", "completed_at", "response_time", "", ""])
+            for record in self.request_logs.values():
+                if record.response_timestamp is None:
+                    continue
+                writer.writerow([
+                    record.request_id, record.response_timestamp,
+                    record.response_timestamp - record.send_timestamp, "", "",
+                ])
+
+            for module in self.module_list:
+                writer.writerow(["", "", "", "", ""])
+                writer.writerow(["", "", "", "", ""])
+                writer.writerow([f"{type(module).__name__} logs:", "", "", "", ""])
+                writer.writerow(["id", "received_at", "started_at", "completed_at", "request_in_queue"])
+                for record in module.get_module_logs().values():
+                    # Unfinished service stays in memory without inventing a completion time.
+                    if record.complete_timestamp is None:
+                        continue
+                    writer.writerow([
+                        record.request_id, record.receive_timestamp, record.start_timestamp,
+                        record.complete_timestamp, record.current_queue,
+                    ])
+
+        return log_path
 
     def get_statistics(self):
         if self.end_time is None:
@@ -426,7 +530,7 @@ class Simulator:
         completed = len(server.completed_requests)
         return {
             "virtual_time": self.virtual_time,
-            "virtual_time_seconds": self.virtual_time * self.time_step / 1000000,
+            "virtual_time_seconds": self.virtual_time * self.time_step / 1_000_000_000,
             "modules": {
                 type(module).__name__: module.get_statistics()
                 for module in self.module_list
@@ -434,7 +538,7 @@ class Simulator:
             "completed_requests": completed,
             "outstanding_requests": len(self.request_processing),
             "mean_response_time": (
-                server.total_response_time * self.time_step / (completed * 1000000)
+                server.total_response_time * self.time_step / (completed * 1_000_000_000)
                 if completed else 0.0
             ),  # Seconds, for reporting only; all scheduling uses integer ticks.
             "compute_requests": server.compute_requests,
@@ -444,6 +548,8 @@ class Simulator:
 
 def run_network_demo():
     sim = Simulator()
+    if sim is None: #invalid arguments
+        return None
     stats = sim.run()
     if stats is None:
         return None
