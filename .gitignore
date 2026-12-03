@@ -1,6 +1,8 @@
 system/mechanicism_1/src/storage.bin
+system/mechanicism_1/src/__pycache__/
 
-system/mechanicism_2/data/storage.txt
+system/mechanicism_2/data/storage.bin
+system/mechanicism_2/src/__pycache__/
 
 system/mechanicism_3/target/
 system/mechanicism_3/data/workload.csv

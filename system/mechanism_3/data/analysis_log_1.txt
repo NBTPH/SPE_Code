@@ -1,0 +1,35 @@
+log_1.csv | configured arrival rate = 100 requests/s | Compute share = 20.0%
+
+Metric                        Samples  Measured mean (ms)   Ideal mean (ms)
+
+Requests interarrival time        999            9.918121         10.000000
+End-to-end response time         1000            0.892772          0.623943
+
+Server interarrival time          999            9.918104         10.000000
+Server service time              1000            0.131240          0.131240
+
+Compute interarrival time         212           46.528452         50.000000
+Compute service time              213            1.718425          1.718425
+
+Storage interarrival time         786           12.603726         12.500000
+Storage service time              787            0.166551          0.166551
+
+Measured service rates (requests per second)
+Server   mu = 7619.630891 requests/s
+Compute  mu = 581.928097 requests/s
+Storage  mu = 6004.160983 requests/s
+
+Mean response time by route (ms)
+Compute    213 requests | mean = 2.156316
+Storage    787 requests | mean = 0.550797
+Response ratio Compute/Storage = 3.915
+Service ratio Compute/Storage = 10.318
+Total service work: Compute = 366.025 ms, Storage = 131.076 ms
+
+Ideal routed totals given 1000 Server arrivals
+
+Compute  measured  213 | expected  200.00 | ideal arrival rate 20/s | measured arrival rate 20.750000/s
+Storage  measured  787 | expected  800.00 | ideal arrival rate 80/s | measured arrival rate 81.625000/s
+
+Saved /home/tphp/hk261_spe_BKsyspeEvsim/system/mechanism_3/data/log_1_timings.png
+Saved /home/tphp/hk261_spe_BKsyspeEvsim/system/mechanism_3/data/log_1_arrivals.png
