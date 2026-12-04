@@ -1,0 +1,7 @@
+Virtual time: 10000000000 ticks (10.0000 s)
+Server: {'received': 1004, 'processed': 1004, 'waiting': 0, 'in_service': 0}
+Compute: {'received': 189, 'processed': 189, 'waiting': 0, 'in_service': 0}
+Storage: {'received': 815, 'processed': 815, 'waiting': 0, 'in_service': 0}
+Completed requests: 1004
+Outstanding requests: 0
+Mean response time: 0.322 ms

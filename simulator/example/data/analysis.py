@@ -1,5 +1,6 @@
 """Compare a saved backend run with a steady-state M/M/1 network."""
 
+import argparse
 import csv
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import numpy as np
 from matplotlib.ticker import MaxNLocator
 from scipy.stats import binom, poisson
 
-LOG_FILENAME = "log_0.csv"  # Change this to analyze a different run.
+LOG_FILENAME = "log_2.csv"  # Default when --log_path is omitted.
 COUNT_WINDOW_MS = 100
 BINS_PER_TICK = 20  # Histogram columns between adjacent time-axis tick marks.
 MODULES = ("Server", "Compute", "Storage")
@@ -278,6 +279,15 @@ def analyze(log_path):
     print()
 
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--log_path", type=Path,
+                        default=Path(__file__).resolve().with_name(LOG_FILENAME),
+                        help="CSV log file to analyze")
+    args = parser.parse_args()
     plt.switch_backend("Agg")
-    analyze(Path(__file__).resolve().with_name(LOG_FILENAME))
+    analyze(args.log_path)
+
+
+if __name__ == "__main__":
+    main()
