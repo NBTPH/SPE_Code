@@ -204,9 +204,3 @@ python data/analysis.py --log_path data/log_0.csv
 ```
 
 The analysis prints timing and arrival statistics and saves plots alongside the selected CSV file. It requires NumPy, Matplotlib, and SciPy; installation instructions for WSL Ubuntu are in `system/mechanism_3/README.md`.
-
-## License and Author
-
-This project is licensed under the terms specified in [LICENSE](LICENSE) - educational use only for course CO3007 at HCMC University of Technology.
-
-This repository is developed by the developers of SPE-CC-003 group and partially by pdnguyen for the BkiTevSim simulator framework.
