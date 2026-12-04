@@ -22,8 +22,8 @@ GENERATE_REQUEST_BEFORE_HAND = True
 NUM_REQUEST_GEN = 1000        # Total requests to generate.
 REQUEST_ARRIVAL_RATE = 150            # Requests per second.
 ROUTE_PROPORTIONAL = 0.2      # Fraction sent to Compute.
-FIB_INDEX_MUSE = 5000           # Mean Fibonacci index per request.
-BYTES_STORAGE_MUSE = 256          # Mean bytes per Storage request.
+FIB_INDEX_MEAN = 5000           # Mean Fibonacci index per request.
+BYTES_STORAGE_MEAN = 256          # Mean bytes per Storage request.
 SEED = 26
 SERVER_WORKERS = 1             # Server workers
 COMPUTE_WORKERS = 1     # Compute workers
@@ -280,10 +280,10 @@ def receive_response(request, route, responses):
 
 def generate(route_rng, compute_num_rng, storage_bytenum_rng):
     if route_rng.randint(1, 1000) <= ROUTE_PROPORTIONAL * 1000:
-        n = max(1, math.ceil( compute_num_rng.expovariate(1 / FIB_INDEX_MUSE)))
+        n = max(1, math.ceil( compute_num_rng.expovariate(1 / FIB_INDEX_MEAN)))
         return f"[COMPUTE][{n}]"
 
-    n = max(1, math.ceil(storage_bytenum_rng.expovariate(1 / BYTES_STORAGE_MUSE)))
+    n = max(1, math.ceil(storage_bytenum_rng.expovariate(1 / BYTES_STORAGE_MEAN)))
     data = storage_bytenum_rng.randbytes(n)
     return "[STORAGE][" + " ".join(
         f"0x{value:02X}" for value in data
@@ -361,8 +361,8 @@ def store_logs(server, compute, storage):
         writer.writerow(["Number of request generated", NUM_REQUEST_GEN, "", "", ""])
         writer.writerow(["Request arrival rate (request per second)", REQUEST_ARRIVAL_RATE, "", "", ""])
         writer.writerow(["Route proportional (how much of request goes to Compute)", ROUTE_PROPORTIONAL, "", "", ""])
-        writer.writerow(["Fibonacci nth mean", FIB_INDEX_MUSE, "", "", ""])
-        writer.writerow(["Number of bytes store mean", BYTES_STORAGE_MUSE, "", "", ""])
+        writer.writerow(["Fibonacci nth mean", FIB_INDEX_MEAN, "", "", ""])
+        writer.writerow(["Number of bytes store mean", BYTES_STORAGE_MEAN, "", "", ""])
         writer.writerow(["Request workload and arrival rate random seed", SEED, "", "", ""])
         writer.writerow(["Server workers", SERVER_WORKERS, "", "", ""])
         writer.writerow(["Compute workers", COMPUTE_WORKERS, "", "", ""])

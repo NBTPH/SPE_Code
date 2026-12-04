@@ -23,7 +23,7 @@ COMPUTE_MEAN_SERVICE_TIME_NS: int = 736_822 #Mean service time for a request in 
 STORAGE_MEAN_SERVICE_TIME_NS: int = 138_356 #Mean service time for a request in nanosecond
 ROUTE_PROPORTIONAL: float = 0.2 #Compute fraction from 0 to 1 (0.2 = 20%)
 SEED: Optional[int] = 26
-LOG_DIRECTORY = Path(__file__).resolve().parent / "data"
+LOG_DIRECTORY = Path(__file__).resolve().parent.parent / "data"
 
 @dataclass
 class Request:

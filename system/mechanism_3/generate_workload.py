@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-REFERENCE_SYSTEM = Path(__file__).resolve().parents[2] / "mechanicism_1" / "src" / "system.py"
+REFERENCE_SYSTEM = Path(__file__).resolve().parents[1] / "mechanism_1" / "src" / "system.py"
 TRACE_FIELDS = [
     "request_id", "payload", "arrival_offset_ns", "request_count", "arrival_rate",
     "compute_fraction", "fibonacci_mean", "storage_mean", "seed",
@@ -14,7 +14,7 @@ TRACE_FIELDS = [
 
 
 def load_reference():
-    spec = importlib.util.spec_from_file_location("mechanicism_1_system", REFERENCE_SYSTEM)
+    spec = importlib.util.spec_from_file_location("mechanism_1_system", REFERENCE_SYSTEM)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Cannot load Mechanism 1 source: {REFERENCE_SYSTEM}")
     module = importlib.util.module_from_spec(spec)
@@ -56,8 +56,8 @@ def generate_workload(output_path):
                 reference.NUM_REQUEST_GEN,
                 reference.REQUEST_ARRIVAL_RATE,
                 reference.ROUTE_PROPORTIONAL,
-                reference.FIB_INDEX_MUSE,
-                reference.BYTES_STORAGE_MUSE,
+                reference.FIB_INDEX_MEAN,
+                reference.BYTES_STORAGE_MEAN,
                 reference.SEED,
             ])
     return output_path

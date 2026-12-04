@@ -1,11 +1,11 @@
-system/mechanicism_1/src/storage.bin
-system/mechanicism_1/src/__pycache__/
+system/mechanism_1/src/storage.bin
+system/mechanism_1/src/__pycache__/
 
-system/mechanicism_2/data/storage.bin
-system/mechanicism_2/src/__pycache__/
+system/mechanism_2/data/storage.bin
+system/mechanism_2/src/__pycache__/
 
-system/mechanicism_3/target/
-system/mechanicism_3/data/workload.csv
-system/mechanicism_3/data/storage.bin
-system/mechanicism_3/**/__pycache__/
-system/mechanicism_3/**/*.pyc
+system/mechanism_3/target/
+system/mechanism_3/data/workload.csv
+system/mechanism_3/data/storage.bin
+system/mechanism_3/**/__pycache__/
+system/mechanism_3/**/*.pyc
