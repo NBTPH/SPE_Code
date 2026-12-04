@@ -9,7 +9,7 @@ import numpy as np
 from matplotlib.ticker import MaxNLocator
 from scipy.stats import binom, poisson
 
-LOG_FILENAME = "log_2.csv"  # Default when --log_path is omitted.
+LOG_FILENAME = "log_3.csv"  # Default when --log_path is omitted.
 COUNT_WINDOW_MS = 100
 BINS_PER_TICK = 20  # Histogram columns between adjacent time-axis tick marks.
 MODULES = ("Server", "Compute", "Storage")

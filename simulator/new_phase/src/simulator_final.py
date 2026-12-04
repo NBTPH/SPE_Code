@@ -15,12 +15,12 @@ from typing import Any, Optional
 from enum import Enum
 from pathlib import Path
 
-REQUEST_ARRIVAL_RATE: int = 100 #Request arrival rate per second
+REQUEST_ARRIVAL_RATE: int = 150 #Request arrival rate per second
 SIMULATION_END_TIME: int = 10_000_000_000 #Time ends in nanoseconds (10 seconds)
 SIMULATION_TIME_STEP: int = 1 #Nanoseconds per virtual tick
-SERVER_MEAN_SERVICE_TIME_NS: int = 54_604 #Mean service time for a request in nanosecond
-COMPUTE_MEAN_SERVICE_TIME_NS: int = 736_822 #Mean service time for a request in nanosecond
-STORAGE_MEAN_SERVICE_TIME_NS: int = 138_356 #Mean service time for a request in nanosecond
+SERVER_MEAN_SERVICE_TIME_NS: int = 71_236 #Mean service time for a request in nanosecond
+COMPUTE_MEAN_SERVICE_TIME_NS: int = 1_145_432 #Mean service time for a request in nanosecond
+STORAGE_MEAN_SERVICE_TIME_NS: int = 119_766 #Mean service time for a request in nanosecond
 ROUTE_PROPORTIONAL: float = 0.2 #Compute fraction from 0 to 1 (0.2 = 20%)
 SEED: Optional[int] = 26
 LOG_DIRECTORY = Path(__file__).resolve().parent.parent / "data"
